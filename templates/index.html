@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bingo Bingo｜ver6.5.0 三區塊分析</title>
+<style>
+:root{font-family:Arial,"Microsoft JhengHei",sans-serif;color:#202124;background:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;padding:16px}
+.wrap{max-width:1280px;margin:auto}
+header,.panel{background:#fff;border-radius:12px;padding:18px;margin-bottom:14px;box-shadow:0 2px 8px #0000000d}
+h1{font-size:24px;margin:0 0 8px}
+h2{font-size:19px;margin:0 0 14px}
+.meta{color:#666;font-size:14px;line-height:1.8}
+.meta a{color:#1266cc}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+button{border:0;border-radius:9px;background:#1266cc;color:white;padding:11px 19px;font-size:15px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+.status{font-size:14px;color:#555}
+.error{color:#b42318;background:#fff1f0;padding:12px;border-radius:8px;margin-top:12px;line-height:1.6;overflow-wrap:anywhere}
+.success{color:#067647;background:#ecfdf3;padding:10px;border-radius:8px;margin-top:10px;font-size:13px}
+.boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.draw-card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px;min-width:0}
+.draw-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700;font-size:14px;margin-bottom:10px}
+.draw-date{font-weight:400;color:#777}
+.grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+.ball{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#f0f1f3;color:#c7c9cd;font-weight:700;font-size:clamp(10px,1.3vw,14px);min-width:0}
+.ball.hit{background:#f52216;color:white}
+.ball.pred{background:#1677ff;color:#fff}
+.ball.stat{background:#067647;color:#fff}
+.ball.hit.pred{background:#7b2cbf;color:white}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#555;margin:8px 0 14px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:middle;margin-right:5px}
+.pred-grid{max-width:640px}
+.pred-note{font-size:13px;color:#666;line-height:1.7;margin-top:12px;overflow-wrap:anywhere}
+.pred-chip{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:50%;background:#1677ff;color:#fff;font-weight:700}
+.empty{color:#777;background:#f8f9fa;border:1px dashed #d0d5dd;border-radius:8px;padding:20px}
+.pattern-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px;margin-top:12px}
+.pattern-item{border:1px solid #e5e7eb;border-radius:9px;padding:11px;background:#fff}
+.pattern-item strong{font-size:14px}.pattern-item small{display:block;color:#667085;line-height:1.6;margin-top:5px}
+.pattern-ratio{font-weight:700;color:#b42318;margin-left:6px}
+@media(max-width:480px){body{padding:8px}header,.panel{padding:13px}h1{font-size:20px}.grid{gap:3px}.ball{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>🎯 Bingo Bingo｜ver6.5.0 三區塊分析</h1>
+<div class="meta">
+資料來源：<a href="https://www.taiwanlottery.com/lotto/result/bingo_bingo/" target="_blank" rel="noopener">台灣彩券官方網站</a>
+　｜　每期 01–80 號，開出 20 號
+</div>
+<div class="toolbar">
+<button id="refreshBtn" onclick="loadData(true)">立即更新</button>
+<span id="status" class="status">正在取得台灣彩券官方資料…</span>
+</div>
+<div id="error" aria-live="polite"></div>
+</header>
+
+<section class="panel">
+<h2>① 近 10 期開獎圖形（每期完整呈現 01–80）</h2>
+<div class="legend">
+<span><i class="dot" style="background:#f52216"></i>該期開出號碼</span>
+<span><i class="dot" style="background:#f0f1f3"></i>未開出號碼</span>
+</div>
+<div id="boards" class="boards"><div class="empty">資料載入中…</div></div>
+</section>
+
+<section class="panel">
+<h2>② 依近 20 期頻率＋橫列／直行／斜線趨勢的候選 20 號碼</h2>
+<div id="prediction" class="grid pred-grid"></div>
+<div id="predtext" class="pred-note">必須成功取得並驗證完整 20 期資料後，才會計算候選號碼。</div>
+<div class="meta" style="margin-top:14px">近 20 期相對活躍的線型（以 z 分數排名，校正線長差異，短斜線不再占便宜）：</div>
+<div id="patternSummary" class="pattern-list"><div class="empty">等待 20 期資料…</div></div>
+<div class="pred-note">重要提醒：每期開獎是獨立隨機事件。過去出現整排、整列或斜線，不代表下一期更容易沿線開出。此區塊只描述歷史分布並調整候選號碼的選號結構，不能保證或證明提高中獎率。</div>
+</section>
+
+<section class="panel">
+<h2>③ 統計公式推薦 20 號碼（每 5 分鐘只給一組）</h2>
+<div id="statistical" class="grid pred-grid"></div>
+<div id="stattext" class="pred-note">必須成功取得並驗證完整 20 期資料後，才會以統計公式產生推薦號碼。</div>
+</section>
+</div>
+
+<script>
+const pad = n => String(n).padStart(2, "0");
+
+// Fast-update state (ver6.5.0): remember what is on screen so scheduled
+// checks can fetch only the small LatestBingoResult payload and skip the
+// history download + analysis until the draw term actually changes.
+let currentLatestTerm = null;
+let currentLatestDate = "";
+let currentLatestTime = "";
+let currentSampleSize = 0;
+let loadInFlight = false;
+let refreshTimer = null;
+
+function makeGrid(openSet, predSet = new Set()) {
+  let output = "";
+  for (let n = 1; n <= 80; n++) {
+    const isHit = openSet.has(n);
+    const isPred = predSet.has(n);
+    let cls = "ball";
+    if (isHit) cls += " hit";
+    if (isPred) cls += " pred";
+    output += `<div class="${cls}" title="${pad(n)}">${pad(n)}</div>`;
+  }
+  return output;
+}
+
+function showError(message) {
+  const box = document.getElementById("error");
+  box.textContent = "";
+  if (!message) return;
+  const div = document.createElement("div");
+  div.className = "error";
+  div.textContent = message;
+  box.appendChild(div);
+}
+
+function render(data) {
+  const draws = Array.isArray(data.display_draws) && data.display_draws.length
+    ? data.display_draws
+    : (Array.isArray(data.draws) ? data.draws.slice(0, 10) : []);
+  const predictions = Array.isArray(data.prediction) ? data.prediction : [];
+  const boards = document.getElementById("boards");
+
+  if (draws.length) {
+    boards.innerHTML = draws.map(draw => {
+      const openSet = new Set(draw.numbers || []);
+      return `<article class="draw-card">
+        <div class="draw-head">
+          <span>第 ${draw.term} 期</span>
+          <span class="draw-date">${draw.date || ""} ${draw.time || ""}</span>
+        </div>
+        <div class="grid">${makeGrid(openSet)}</div>
+      </article>`;
+    }).join("");
+  } else {
+    boards.innerHTML = '<div class="empty">目前沒有成功取得開獎資料，請查看上方錯誤訊息後重新更新。</div>';
+  }
+
+  const predictionBox = document.getElementById("prediction");
+  const predText = document.getElementById("predtext");
+  if (data.prediction_ready && predictions.length === 20) {
+    const predSet = new Set(predictions.map(item => item.number));
+    predictionBox.innerHTML = makeGrid(new Set(), predSet);
+    predText.textContent =
+      "統計樣本：最近20期。候選號碼：" +
+      predictions.map(item => pad(item.number)).join("、") +
+      "。近20期出現次數：" +
+      predictions.map(item => pad(item.number) + "（" + item.count + "次）").join("、") +
+      "。此為歷史頻率與近期權重排序，不代表下一期中獎機率較高。";
+  } else {
+    predictionBox.innerHTML = "";
+    predText.textContent = "目前未取得完整且通過驗證的20期資料，因此不產生候選號碼。";
+  }
+
+  const patternBox = document.getElementById("patternSummary");
+  const patternData = data.pattern_analysis || {};
+  const topPatterns = Array.isArray(patternData.top_patterns) ? patternData.top_patterns : [];
+  if (topPatterns.length) {
+    patternBox.innerHTML = topPatterns.slice(0, 8).map(item => {
+      const nums = (item.numbers || []).map(pad).join("、");
+      const ratio = Number(item.ratio || 0);
+      const z = Number(item.z_score || 0);
+      return `<div class="pattern-item"><strong>${item.label}</strong><span class="pattern-ratio">z = ${z.toFixed(2)}</span><small>線長 ${item.length} 格｜近20期開出 ${item.total_hits} 顆（隨機期望 ${item.expected_total} 顆）｜近3期 ${item.recent3_hits} 顆</small><small>${nums}</small></div>`;
+    }).join("");
+  } else {
+    patternBox.innerHTML = '<div class="empty">目前沒有可分析的完整20期線型資料。</div>';
+  }
+
+  if (draws.length) {
+    currentLatestTerm = String(draws[0].term);
+    currentLatestDate = draws[0].date || "";
+    currentLatestTime = draws[0].time || "";
+  }
+  const statBox = document.getElementById("statistical");
+  const statText = document.getElementById("stattext");
+  const stat = data.statistical || {};
+  const statNumbers = Array.isArray(stat.numbers) ? stat.numbers : [];
+  if (data.statistical_ready && statNumbers.length === 20) {
+    let statGrid = "";
+    const statSet = new Set(statNumbers.map(item => item.number));
+    for (let n = 1; n <= 80; n++) {
+      statGrid += `<div class="ball${statSet.has(n) ? " stat" : ""}" title="${pad(n)}">${pad(n)}</div>`;
+    }
+    statBox.innerHTML = statGrid;
+    statText.textContent =
+      `適用期別：第 ${stat.target_term} 期（依最新第 ${stat.based_on_latest_term} 期＋近20期計算）。` +
+      `推薦號碼：${statNumbers.map(item => pad(item.number)).join("、")}。` +
+      `公式：${stat.formula}。` +
+      `各號碼近20期次數／貝氏收縮後機率：` +
+      statNumbers.map(item => `${pad(item.number)}（${item.count}次／${item.posterior_pct}%）`).join("、") +
+      `。選20號的期望命中 ${stat.expected_hits} 個，超幾何分布下命中至少5個機率 ${stat.prob_hit_at_least_5_pct}%、至少6個 ${stat.prob_hit_at_least_6_pct}%。` +
+      `${stat.lock_policy}` +
+      `提醒：公平隨機下每個號碼下一期客觀機率仍為 25%，此排名反映近期統計偏離，不保證提高中獎率。`;
+  } else {
+    statBox.innerHTML = "";
+    statText.textContent = "目前未取得完整且通過驗證的20期資料，因此不產生統計推薦號碼。";
+  }
+
+  currentSampleSize = data.sample_size || draws.length;
+  document.getElementById("status").textContent =
+    `取得 ${currentSampleSize} / 20 期（①顯示近10期圖）｜更新時間：${data.updated_at || "--"}`;
+  showError(data.error || "");
+}
+
+// The lottery API blocks overseas server IPs (Render gets HTTP 403) but
+// allows cross-origin browser reads, so this page fetches the official
+// JSON directly from the visitor's browser (a Taiwan IP is not blocked)
+// and posts it to our backend, which validates and analyzes it as before.
+const LOTTERY_API = "https://api.taiwanlottery.com/TLCAPIWeB/Lottery/";
+
+async function fetchLotteryJson(url) {
+  const response = await fetch(url, {
+    headers: { "Accept": "application/json" },
+    cache: "no-store"
+  });
+  if (!response.ok) throw new Error(`台彩 API 回應 HTTP ${response.status}`);
+  const payload = await response.json();
+  if (!payload || payload.rtCode !== 0 || !payload.content) {
+    throw new Error("台彩 API 回傳格式異常");
+  }
+  return payload;
+}
+
+function shiftDate(isoDate, days) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d + days));
+  return date.toISOString().slice(0, 10);
+}
+
+async function fetchLatestFromBrowser() {
+  // A timestamp query asks any CDN cache in front of the API for a fresh
+  // copy instead of a cached one; if the API ever rejects the extra
+  // parameter, fall back to the plain URL.
+  try {
+    return await fetchLotteryJson(
+      LOTTERY_API + "LatestBingoResult?_=" + Date.now()
+    );
+  } catch (_) {
+    return fetchLotteryJson(LOTTERY_API + "LatestBingoResult");
+  }
+}
+
+function latestTermOf(payload) {
+  const post = (payload && payload.content &&
+    payload.content.lotteryBingoLatestPost) || {};
+  return post.drawTerm == null ? null : String(post.drawTerm);
+}
+
+async function analyzeBrowserPayload(latest) {
+  const post = latest.content.lotteryBingoLatestPost || {};
+  const latestDate = String(post.dDate || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(latestDate)) {
+    throw new Error("台彩最新開獎日期格式異常");
+  }
+
+  // Fetch history day by day (usually 1 day is enough; early morning
+  // needs the previous day too), at most 4 days like the old backend.
+  const history = [];
+  let historyCount = 0;
+  for (let offset = 0; offset < 4 && historyCount < 20; offset++) {
+    const date = shiftDate(latestDate, -offset);
+    const url = LOTTERY_API + "BingoResult?openDate=" + date +
+      "&pageNum=1&pageSize=250";
+    const payload = await fetchLotteryJson(url);
+    history.push({ date, payload });
+    const items = payload.content.bingoQueryResult;
+    historyCount += Array.isArray(items) ? items.length : 0;
+  }
+
+  const response = await fetch("/api/analyze", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+    body: JSON.stringify({ latest, history }),
+    cache: "no-store"
+  });
+  const raw = await response.text();
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (_) {
+    throw new Error(`伺服器回傳非 JSON 資料（HTTP ${response.status}）。`);
+  }
+  if (!response.ok || !data.ok) {
+    throw new Error(data.error || `伺服器回應 HTTP ${response.status}`);
+  }
+  return data;
+}
+
+async function fetchFromServer(force) {
+  // Fallback: server-side fetch. Works when the server itself is in
+  // Taiwan (local run); on Render it will fail with HTTP 403.
+  const response = await fetch(force ? "/api/refresh" : "/api/data", {
+    method: force ? "POST" : "GET",
+    headers: { "Accept": "application/json" },
+    cache: "no-store"
+  });
+  const raw = await response.text();
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (_) {
+    throw new Error(`伺服器回傳非 JSON 資料（HTTP ${response.status}）。`);
+  }
+  if (!response.ok || !data.ok) {
+    throw new Error(data.error || `伺服器回應 HTTP ${response.status}`);
+  }
+  return data;
+}
+
+function taipeiNowParts() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Taipei",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date());
+  const value = {};
+  for (const part of parts) value[part.type] = part.value;
+  return {
+    date: `${value.year}-${value.month}-${value.day}`,
+    seconds: Number(value.hour) * 3600 + Number(value.minute) * 60 +
+      Number(value.second)
+  };
+}
+
+// Draws run every 5 minutes from 07:05 to 23:55 (Asia/Taipei). Instead of
+// checking on an arbitrary 60-second cycle, wake up just after each draw
+// and then check every 5 seconds until the official API publishes the new
+// term. That removes our own polling delay; how fast the API itself
+// publishes after the draw is up to Taiwan Lottery.
+function scheduleNextCheck() {
+  if (refreshTimer) clearTimeout(refreshTimer);
+  let delayMs = 15000; // no data yet: retry soon
+  try {
+    const now = taipeiNowParts();
+    const firstDraw = 7 * 3600 + 5 * 60;
+    const lastDraw = 23 * 3600 + 55 * 60;
+    if (currentLatestTerm) {
+      const latestSeconds = currentLatestDate === now.date &&
+        /^\d{2}:\d{2}$/.test(currentLatestTime)
+        ? Number(currentLatestTime.slice(0, 2)) * 3600 +
+          Number(currentLatestTime.slice(3, 5)) * 60
+        : -1;
+      if (now.seconds < firstDraw) {
+        delayMs = Math.min((firstDraw + 2 - now.seconds) * 1000, 300000);
+      } else if (now.seconds > lastDraw + 240 &&
+                 !(latestSeconds < lastDraw &&
+                   now.seconds <= lastDraw + 900)) {
+        delayMs = 300000; // overnight: check every 5 minutes
+      } else {
+        const boundary = Math.min(
+          Math.floor(now.seconds / 300) * 300, lastDraw);
+        if (latestSeconds >= boundary) {
+          // Already showing the newest draw: sleep until just after the
+          // next one (or overnight after the 23:55 draw).
+          delayMs = boundary + 300 > lastDraw
+            ? 300000
+            : Math.max(1000, (boundary + 302 - now.seconds) * 1000);
+        } else {
+          // A draw time has passed but the API has not published it yet.
+          const age = now.seconds - boundary;
+          delayMs = age < 180 ? 5000 : 15000;
+        }
+      }
+    }
+  } catch (_) {
+    delayMs = 15000;
+  }
+  refreshTimer = setTimeout(() => loadData(false, true), delayMs);
+}
+
+function showWaitingStatus() {
+  const checkedAt = new Intl.DateTimeFormat("zh-TW", {
+    timeZone: "Asia/Taipei",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hourCycle: "h23"
+  }).format(new Date());
+  document.getElementById("status").textContent =
+    `取得 ${currentSampleSize} / 20 期｜最新第 ${currentLatestTerm} 期` +
+    `（${currentLatestTime}）｜等待台彩公布下一期…上次檢查 ${checkedAt}`;
+}
+
+async function loadData(force = false, quiet = false) {
+  if (loadInFlight) return;
+  loadInFlight = true;
+  if (refreshTimer) clearTimeout(refreshTimer);
+  const button = document.getElementById("refreshBtn");
+  button.disabled = true;
+  if (!quiet) {
+    document.getElementById("status").textContent =
+      "正在連線取得台灣彩券官方最近20期…";
+    showError("");
+  }
+
+  try {
+    let data = null;
+    let unchanged = false;
+    try {
+      const latest = await fetchLatestFromBrowser();
+      const term = latestTermOf(latest);
+      if (!force && currentLatestTerm && term === currentLatestTerm) {
+        unchanged = true; // API has not published a new draw yet
+      } else {
+        data = await analyzeBrowserPayload(latest);
+      }
+    } catch (browserError) {
+      if (quiet && currentLatestTerm) throw browserError;
+      try {
+        data = await fetchFromServer(force);
+      } catch (serverError) {
+        throw new Error(
+          "無法取得台彩資料。瀏覽器直連失敗（" + browserError.message +
+          "），伺服器連線也失敗（" + serverError.message +
+          "）。若您人在海外，台彩 API 會擋海外 IP，請改用台灣網路開啟本頁。"
+        );
+      }
+    }
+    if (unchanged) {
+      showWaitingStatus();
+    } else {
+      render(data);
+    }
+  } catch (error) {
+    if (quiet && currentLatestTerm) {
+      // Keep the boards on screen during scheduled checks; the next
+      // scheduled check retries automatically.
+      showWaitingStatus();
+    } else {
+      document.getElementById("status").textContent = "連線失敗";
+      document.getElementById("boards").innerHTML =
+        '<div class="empty">尚無可顯示的開獎資料。</div>';
+      document.getElementById("prediction").innerHTML = "";
+      document.getElementById("predtext").textContent =
+        "未取得完整20期資料，暫不產生候選號碼。";
+      document.getElementById("statistical").innerHTML = "";
+      document.getElementById("stattext").textContent =
+        "未取得完整20期資料，暫不產生統計推薦號碼。";
+      showError(error.message || String(error));
+    }
+  } finally {
+    loadInFlight = false;
+    button.disabled = false;
+    scheduleNextCheck();
+  }
+}
+
+loadData(false);
+</script>
+</body>
+</html>
